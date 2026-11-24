@@ -8,7 +8,7 @@ The router can split a swap across venues that interpret the same deadline diffe
 | Split 300 XLM across three venues | The trader receives the sum of the pool quotes. A minimum one stroop higher fails. |
 | Merge the same pools with deadline zero | The trader receives the quoted total. The router finishes with zero XLM, USDC and AQUA balances. |
 
-For a route that can include any of the three venues, use a future Unix timestamp or the router’s supported zero deadline. The tests replace the router executable locally and use the venue code and state in the [Protocol 29 fixtures](fixtures/).
+For a route that can include any of the three venues, use a future Unix timestamp or the router’s supported zero deadline. The tests replace the router executable locally and use the venue code and state in the [Protocol 30 fixtures](fixtures/).
 
 [Read the Rust assertions](tests/mainnet.rs#L222).
 
