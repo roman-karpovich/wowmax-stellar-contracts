@@ -10,7 +10,7 @@ The router can split a swap across venues that interpret the same deadline diffe
 
 For a route that can include any of the three venues, use a future Unix timestamp or the router’s supported zero deadline. The tests replace the router executable locally and use the venue code and state in the [Protocol 30 fixtures](fixtures/).
 
-[Read the Rust assertions](tests/mainnet.rs#L222).
+[Read the Rust assertions](tests/mainnet.rs#L231).
 
 ## Reproduce locally
 

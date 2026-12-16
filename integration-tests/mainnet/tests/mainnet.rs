@@ -110,9 +110,12 @@ fn setup<'a>(fork: &ScenarioFork<'a>) -> (AggregatorClient<'a>, Address) {
     )
 }
 
-/// One edge; venue 0 is Soroswap, 1 Aquarius, 2 Phoenix. The aggregator reads
-/// only the fields of the edge's venue. Each edge here runs from the lower token
-/// address to the higher, the order Aquarius expects for its pool tokens.
+const SOROSWAP: u32 = 0;
+const AQUARIUS: u32 = 1;
+const PHOENIX: u32 = 2;
+
+/// The aggregator reads only the fields of the edge's venue.
+/// Each hop orders its two tokens by address, as Aquarius expects.
 fn hop(fork: &ScenarioFork<'_>, venue: u32, pool: &str, token_in: &str, token_out: &str) -> Hop {
     let path = vec![
         fork.env(),
@@ -137,28 +140,28 @@ fn hops(fork: &ScenarioFork<'_>) -> [Hop; 4] {
     [
         hop(
             fork,
-            0,
+            SOROSWAP,
             "CAM7DY53G63XA4AJRS24Z6VFYAFSSF76C3RZ45BE5YU3FQS5255OOABP",
             XLM,
             USDC,
         ),
         hop(
             fork,
-            2,
+            PHOENIX,
             "CBHCRSVX3ZZ7EGTSYMKPEFGZNWRVCSESQR3UABET4MIW52N4EVU6BIZX",
             XLM,
             USDC,
         ),
         hop(
             fork,
-            1,
+            AQUARIUS,
             "CCY2PXGMKNQHO7WNYXEWX76L2C5BH3JUW3RCATGUYKY7QQTRILBZIFWV",
             XLM,
             AQUA,
         ),
         hop(
             fork,
-            1,
+            AQUARIUS,
             "CA6GAFOJCW4MGQQBUCQUSA3CLIH25G4SNKB2JHYKZCVWZTNW5VXMSC4O",
             AQUA,
             USDC,
@@ -168,16 +171,22 @@ fn hops(fork: &ScenarioFork<'_>) -> [Hop; 4] {
 
 /// What a pool itself quotes for an edge, through its own read-only method.
 fn quote(fork: &ScenarioFork<'_>, hop: &Hop, amount: i128) -> i128 {
-    if hop.venue == 0 {
-        let path = (amount, &hop.soroswap_path);
-        let amounts: Vec<i128> = fork.invoke(&hop.soroswap_router, "router_get_amounts_out", path);
-        amounts.get_unchecked(1)
-    } else if hop.venue == 1 {
-        fork.invoke::<u128>(&hop.pool, "estimate_swap", (0_u32, 1_u32, amount as u128)) as i128
-    } else {
-        let sim: Map<Symbol, i128> =
-            fork.invoke(&hop.pool, "simulate_swap", (&hop.token_in, amount));
-        sim.get_unchecked(Symbol::new(fork.env(), "ask_amount"))
+    match hop.venue {
+        SOROSWAP => {
+            let path = (amount, &hop.soroswap_path);
+            let amounts: Vec<i128> =
+                fork.invoke(&hop.soroswap_router, "router_get_amounts_out", path);
+            amounts.get_unchecked(1)
+        }
+        AQUARIUS => {
+            fork.invoke::<u128>(&hop.pool, "estimate_swap", (0_u32, 1_u32, amount as u128)) as i128
+        }
+        PHOENIX => {
+            let sim: Map<Symbol, i128> =
+                fork.invoke(&hop.pool, "simulate_swap", (&hop.token_in, amount));
+            sim.get_unchecked(Symbol::new(fork.env(), "ask_amount"))
+        }
+        venue => panic!("unexpected venue {venue}"),
     }
 }
 
@@ -235,7 +244,7 @@ fn split_pays_exactly_the_pool_quotes_and_the_minimum_is_inclusive() {
             ];
             let deadline = env.ledger().timestamp() + 900;
 
-            // One stroop above the quotes reverts, and the failed call changes nothing.
+            // The same plan fails one stroop above the quote and succeeds at the quote.
             let above = quoted + 1;
             let missed = aggregator.try_swap(&user, &xlm, &usdc, &AMOUNT, &above, &deadline, &plan);
             assert!(
